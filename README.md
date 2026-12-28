@@ -2,7 +2,7 @@
 
 Process logs, planks and limestone or work on an active Fort Forinthry project.
 
-**[Download construction.py](construction.py?raw=true)** · BotWithUs V2 · Windows · v1.2
+**[Download construction.py](construction.py?raw=true)** · BotWithUs V2 · Windows · v1.3
 
 > [!IMPORTANT]
 > **A task list takes priority over manual actions.** Leave it empty for manual mode. When the list finishes, the script stops. It won’t start the highlighted manual method.
@@ -16,11 +16,11 @@ Process logs, planks and limestone or work on an active Fort Forinthry project.
 
 ## Quick start · manual mode
 
-1. At the Fort Forinthry workshop, open the bank in **Item** mode and leave free backpack slots. Bank existing output and intermediate products.
+1. At the Fort Forinthry workshop, choose a bank route, set withdrawals to **Item** mode and leave free backpack slots. Bank existing output and intermediate products.
 2. Page through the list with **Previous** and **Next**. Select a material and process.
 3. Click **Loads** to choose 1, 2, 5, 10, 25 or 50 backpack loads. Press **Start**. Begin with one load to check the result.
 
-**Action bar** · No bindings required. Enable navigation and unlock the stations, recipe and Construction level needed for the chosen product.
+**Setup** · Enable navigation and unlock the stations, recipe and Construction level needed for the chosen product.
 
 ## Optional task list
 
@@ -30,7 +30,19 @@ For **Fort · active building hotspots**, use the **−10 / −1 / +1 / +10** bu
 
 ### Which bank?
 
-Workshop jobs use the **Fort Forinthry workshop bank you open**. The script records your standing tile when it sees the bank and walks back there to open a nearby bank after production. Use **Item** mode. Starting a workshop job without an open bank pauses it. Hotspot work uses no bank. If switching between workshop and building work, prepare the project or open the bank when prompted.
+For workshop jobs, start beside the station with the bank closed when using a teleport or a saved marker. With the default route you can also start with the Fort workshop bank open. Hotspots use no bank. Prepare any new blueprint before continuing.
+
+Select **Bank route** before **Start** or **Add task**. Each task remembers its own selection. The default is **Mark Bank**.
+
+| Route | Setup |
+| --- | --- |
+| Mark Bank | Open a nearby full bank, click **Mark bank**, then close it. Choose a clear walk on the same floor within 250 tiles. |
+| War's Retreat | Unlock War's Retreat Teleport and place it on a visible action bar. |
+| House Teleport | Put House Teleport on a visible action bar. The script uses **Outside**. Your portal needs a nearby full bank. |
+| Archaeology Journal Teleport | Put the journal on a visible action bar and **carry it in your backpack or equip it**. If the button cannot be identified, use the active main bar. |
+| Burthorpe Lodestone Teleport | Unlock the Burthorpe lodestone. No action bar required. |
+
+The script looks for a full bank after landing. It skips deposit boxes. Enable navigation for the return trip. Remote returns can use unlocked lodestones and walking. Some islands, instances and restricted areas need manual travel. Use a local bank there. If a trip pauses, check your location, supplies and the message before pressing **Resume**.
 
 ### Build and run a list
 
