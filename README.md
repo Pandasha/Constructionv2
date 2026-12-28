@@ -1,5 +1,7 @@
 # Panda-Construction-v2Python
 
+**[Illustrated Construction guide](Panda-Construction-v1.3.pdf)** · PDF · 10 pages · v1.3
+
 Process logs, planks and limestone or work on an active Fort Forinthry project.
 
 **[Download construction.py](construction.py?raw=true)** · BotWithUs V2 · Windows · v1.3
