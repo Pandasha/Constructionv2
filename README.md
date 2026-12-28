@@ -1,8 +1,8 @@
-# Construction
+# Panda-Construction-v2Python
 
 Process logs, planks and limestone or work on an active Fort Forinthry project.
 
-**[Download construction.py](construction.py?raw=true)** · BotWithUs V2 · Windows · v1.1
+**[Download construction.py](construction.py?raw=true)** · BotWithUs V2 · Windows · v1.2
 
 > [!IMPORTANT]
 > **A task list takes priority over manual actions.** Leave it empty for manual mode. When the list finishes, the script stops. It won’t start the highlighted manual method.
@@ -12,7 +12,7 @@ Process logs, planks and limestone or work on an active Fort Forinthry project.
 1. Download the Python file above. If the browser displays code, use **Ctrl+S** and save it as `construction.py`.
 2. Press **Win+R**, paste `%USERPROFILE%\.botwithus\scripts\python` and press **Enter**.
 3. Copy the file into that folder. Check that the filename ends in `.py`.
-4. Launch **Construction** from the BotWithUs V2 script list. The window opens paused.
+4. Launch **Panda-Construction-v2Python** from the BotWithUs V2 script list. The window opens paused.
 
 ## Quick start · manual mode
 
