@@ -115,7 +115,7 @@ def colour(hexcode):
     return int.from_bytes(bytes.fromhex(hexcode), "little")
 
 
-WIDTH, HEIGHT = 460, 466
+WIDTH, HEIGHT = 460, 580
 BG, TEXT, MUTED, CARD, ACTIVE, GREEN, GOLD = map(
     colour, ("101A23", "EFF6FA", "B5C9D4", "1D2D3C", "19494B", "75E3C3", "FFD184"))
 TOGGLE_RECT = (18, 409, 442, 450)
@@ -218,6 +218,8 @@ class ControlWindow:
     _WM_PAINT, _WM_ERASEBKGND, _WM_LBUTTONUP = 0x000F, 0x0014, 0x0202
 
     def __init__(self, on_toggle, on_stop, choices, on_select, selected=-1) -> None:
+        self.show_tasks = False
+        self.task_page = 0
         self.choices = choices
         self.page = 0
         self.selected = selected
@@ -365,22 +367,43 @@ class ControlWindow:
             user32.FillRect(dc, ctypes.byref(wintypes.RECT(0, 0, WIDTH, HEIGHT)), background)
             gdi32.DeleteObject(background)
             gdi32.SetBkMode(dc, 1)
-            text(dc, TITLE, (18, 8, 440, 46), "big")
-            text(dc, "SELECT METHOD" if not self.running else "ACTIVE METHOD",
-                 (20, 42, 320, 63), "label", GREEN)
-            text(dc, f"{self.page+1} / {(len(self.choices)+3)//4}", (305,42,438,63), "label", MUTED, 2)
-            for i, method in enumerate(self.choices[self.page*4:self.page*4+4]):
-                top = 72+40*i
-                selected = i+self.page*4 == self.selected
-                box(dc, (18,top,442,top+35), ACTIVE if selected else CARD)
-                text(dc, "●" if selected else "○", (30,top,50,top+35), "bold", GREEN)
-                text(dc, method, (55,top,435,top+35), "body")
-            for i,label in enumerate(("Previous",data.get("option",OPTION),"Next")):
-                x = (18,129,337)[i]
-                right = (123,331,442)[i]
-                box(dc, (x,237,right,271), CARD)
-                text(dc, label, (x,237,right,271), "body", MUTED if self.running else GREEN, 1)
-            text(dc, data.get("hint",HINT), (19,275,442,308), "body", GOLD)
+            text(dc, TITLE, (18, 8, 320, 46), "big")
+            rows = data.get("rows", ())
+            tasks = self.show_tasks
+            def button(left, right, y, label, active=True):
+                rect = (left,y,right,y+32)
+                box(dc, rect, ACTIVE if active else CARD)
+                text(dc,label,rect,"body",GREEN if active else MUTED,1)
+            button(328,442,11,"Methods" if tasks else f"Tasks ({len(rows)})")
+            if tasks:
+                focus = data.get("focus",0)
+                pages = max(1,(len(rows)+3)//4)
+                self.task_page = min(self.task_page,pages-1)
+                text(dc,"TASK LIST   /   THIS SESSION",(20,42,320,63),"label",GREEN)
+                text(dc,f"{self.task_page+1} / {pages}",(305,42,438,63),"label",MUTED,2)
+                if not rows:
+                    text(dc,"No tasks yet. Pick a method, then press Add task.",(20,108,440,165),"body",MUTED,1)
+                for i,(name,goal) in enumerate(rows[self.task_page*4:self.task_page*4+4]):
+                    k = i+self.task_page*4
+                    top = 72+40*i
+                    box(dc,(18,top,442,top+36),ACTIVE if k==focus else CARD)
+                    text(dc,f"{k+1}. {name}",(28,top,434,top+19),"body",TEXT)
+                    text(dc,goal,(28,top+18,434,top+35),"small",GREEN if k==0 else MUTED)
+                for i,label in enumerate(("Prev","Up","Down","Remove","Next")):
+                    button(18+i*86,98+i*86,237,label,i in (0,4) or data.get("editable",False))
+                text(dc,data.get("task_note",""),(19,275,442,308),"body",GOLD)
+            else:
+                text(dc,"ACTIVE METHOD" if self.running else "SELECT METHOD",(20,42,320,63),"label",GREEN)
+                text(dc,f"{self.page+1} / {(len(self.choices)+3)//4}",(305,42,438,63),"label",MUTED,2)
+                for i, method in enumerate(self.choices[self.page*4:self.page*4+4]):
+                    top = 72+40*i
+                    selected = i+self.page*4 == self.selected
+                    box(dc, (18,top,442,top+35), ACTIVE if selected else CARD)
+                    text(dc, "●" if selected else "○", (30,top,50,top+35), "bold", GREEN)
+                    text(dc, method, (55,top,435,top+35), "body")
+                for i,label in enumerate(("Previous",data.get("option",OPTION),"Next")):
+                    button((18,129,337)[i],(123,331,442)[i],237,label,data.get("editable",True))
+                text(dc, data.get("hint",HINT), (19,275,442,308), "body", GOLD)
             box(dc, (18, 316, 442, 397), CARD)
             text(dc, data.get("status", "Select a method and press Start"),
                  (29, 320, 433, 346), "bold", GREEN if self.running else GOLD)
@@ -390,6 +413,23 @@ class ControlWindow:
             box(dc, TOGGLE_RECT, GOLD if self.running else GREEN)
             text(dc, "Pause" if self.running else data.get("button", "Start"),
                  TOGGLE_RECT, "bold", BG, 1)
+
+            text(dc,data.get("priority","Task lists take priority over manual actions."),
+                 (19,456,442,478),"bold",GOLD if rows else MUTED)
+            text(dc,data.get("bank",""),(19,478,442,500),"body",TEXT)
+            text(dc,data.get("storage",""),(19,500,442,522),"small",MUTED)
+            editing = data.get("editable",True)
+            if tasks:
+                text(dc,data.get("progress",""),(20,531,287,564),"body",GREEN)
+                button(292,442,531,data.get("clear","Clear list"),bool(rows) and not self.running)
+            else:
+                if data.get("adjust"):
+                    for left,right,label in ((18,65,"−10"),(70,107,"−1"),(212,249,"+1"),(254,301,"+10")):
+                        button(left,right,531,label,editing)
+                    text(dc,data["adjust"],(108,531,211,564),"body",TEXT,1)
+                else:
+                    text(dc,data.get("draft",""),(19,531,300,564),"body",TEXT)
+                button(309,442,531,"Add task",editing)
 
         def paint(hwnd):
             """Draw off screen first, then copy in one go (no flicker)."""
@@ -420,8 +460,33 @@ class ControlWindow:
                 return 1
             if message == self._WM_LBUTTONUP:
                 x, y = lparam & 0xFFFF, (lparam >> 16) & 0xFFFF
-                if inside(TOGGLE_RECT, x, y):
+                if inside((328,11,442,43),x,y):
+                    self.show_tasks = not self.show_tasks
+                    self.task_page = self.data.get("focus",0)//4
+                elif inside(TOGGLE_RECT, x, y):
                     self.on_toggle()
+                elif self.show_tasks:
+                    if 237<=y<=269:
+                        for k,cmd in enumerate(("prev","up","down","remove","next")):
+                            if 18+86*k<=x<=98+86*k:
+                                if cmd in ("prev","next"):
+                                    n = max(1,(len(self.data.get("rows",()))+3)//4)
+                                    self.task_page = (self.task_page+(1 if cmd=="next" else -1))%n
+                                else:
+                                    self.on_select(cmd)
+                    elif inside((292,531,442,563),x,y):
+                        self.on_select("clear")
+                    else:
+                        for i in range(4):
+                            if inside((18,72+40*i,442,108+40*i),x,y):
+                                self.on_select(("focus",self.task_page*4+i))
+                elif not self.running and 531<=y<=563:
+                    if 309<=x<=442:
+                        self.on_select("add")
+                    elif self.data.get("adjust"):
+                        for left,right,delta in ((18,65,-10),(70,107,-1),(212,249,1),(254,301,10)):
+                            if left<=x<=right:
+                                self.on_select(("quantity",delta))
                 elif not self.running:
                     if 237 <= y <= 271:
                         if 18 <= x <= 123:
@@ -484,7 +549,7 @@ class Hold(Exception):
     """Wait for the player to correct a specific condition."""
 
 
-@script_manifest(name='Construction', version="1.0", description='Process logs, planks and limestone or work on an active Fort Forinthry project.', category='Construction')
+@script_manifest(name='Construction', version="1.1", description='Process logs, planks and limestone or work on an active Fort Forinthry project.', category='Construction')
 class Trainer(BotScript):
     def on_start(self, ctx):
         self.ctx, self.game = ctx, ctx.game
@@ -493,6 +558,11 @@ class Trainer(BotScript):
         self.timer.enabled = True
         self.running = self.closed = self.mark = self.cancel_due = False
         self.method = self.revision = self.limit_index = 0
+        self.tasks = []
+        self.commands = deque()
+        self.in_list = False
+        self.quantity = 10
+        self.clear_until = self.focus = self.progress = 0
         self.loaded = -1
         self.bank_tile = self.route = None
         self.started = False
@@ -505,9 +575,148 @@ class Trainer(BotScript):
             self.closed = True
         self.refresh()
 
+    @staticmethod
+    def coords(tile):
+        return f"{tile.x}, {tile.y} · floor {tile.plane}" if tile else "unmarked"
+
+    def edit_tasks(self, cmd):
+        if self.running or self.closed:
+            return
+        if cmd=="clear" and self.tasks:
+            if self.now>self.clear_until:
+                self.clear_until = self.now+6
+                self.detail = "Click again to discard all remaining tasks."
+                return
+            self.tasks.clear()
+            self.end_list("List cleared")
+            return
+        self.clear_until = 0
+        if self.in_list:
+            self.detail = "Resume this list or clear it to edit."
+            return
+        if isinstance(cmd,tuple):
+            key,value = cmd
+            if key=="choose":
+                self.select_method(value)
+            elif key=="focus" and 0<=value<len(self.tasks):
+                self.focus = value
+            elif key=="quantity":
+                self.quantity = min(99999,max(1,self.quantity+value))
+            return
+        if cmd=="add":
+            if self.mark:
+                raise Hold("Wait for the bank marker before adding a task.")
+            if len(self.tasks)>=25:
+                raise Hold("List full. Remove a row before adding another.")
+            if self.started and (self.pending or self.route or self.cancel_due):
+                raise Hold("Finish the current action before adding tasks.")
+            task = self.make_task()
+            self.tasks.append(task)
+            self.focus = len(self.tasks)-1
+            self.status = f"Task {len(self.tasks)} added"
+            self.detail = "First: "+METHODS[self.tasks[0][0]]
+            return
+        if not self.tasks:
+            return
+        i = self.focus
+        if cmd=="remove":
+            self.tasks.pop(i)
+            self.focus = max(0,min(i,len(self.tasks)-1))
+        elif cmd in ("up","down"):
+            j = i+(1 if cmd=="down" else -1)
+            if 0<=j<len(self.tasks):
+                self.tasks[i],self.tasks[j] = self.tasks[j],self.tasks[i]
+                self.focus = j
+        self.status = "Task list" if self.tasks else "Manual mode"
+        self.detail = self.row_text(self.tasks[0]) if self.tasks else METHODS[self.method]
+
+    def activate(self):
+        if not self.in_list:
+            self.manual = self.method,self.limit_index,self.bank_tile
+            self.list_size = len(self.tasks)
+            self.in_list = True
+        self.focus = 0
+        self.clear_until = 0
+        self.method,self.limit_index,self.target_count,self.site_mark,self.bank_tile = self.tasks[0]
+        self.window.selected = self.method
+        self.window.page = self.method//4
+        self.window.task_page = 0
+        self.revision += 1
+        self.progress = 0
+        self.status = METHODS[self.method]
+        self.detail = "Preparing task"
+        self.ctx.log.info("Task %d/%d: %s · %s",self.list_size-len(self.tasks)+1,
+                          self.list_size,self.status,self.row_text(self.tasks[0]))
+
+    def end_list(self, status):
+        if self.in_list:
+            self.method,self.limit_index,self.bank_tile = self.manual
+            self.window.selected = self.method
+            self.window.page = self.method//4
+            self.started = self.running = self.in_list = False
+            self.revision += 1
+            self.cancel_due = True
+        self.focus = self.clear_until = 0
+        self.window.task_page = 0
+        self.status = status
+        self.detail = "Manual mode · press Start when ready."
+
+    def complete_task(self):
+        self.ctx.log.info("Task complete: %s",METHODS[self.method])
+        self.tasks.pop(0)
+        if self.tasks:
+            self.activate()
+        else:
+            self.end_list("Task list complete")
+
+    def task_display(self):
+        rows = [(METHODS[t[0]], self.row_text(t)) for t in self.tasks]
+        first = self.tasks[0] if self.tasks else None
+        index = self.list_size-len(rows)+1 if self.in_list else 1
+        progress = (f"Task {index}/{self.list_size} · {self.progress}/{self.target_count} {self.units(self.method)}"
+                    if self.in_list else f"{len(rows)} / 25 tasks")
+        priority = "Optional task lists take priority over manual actions."
+        if first:
+            priority = ("List takes priority · "+progress if self.in_list else "Task list takes priority over manual actions.")
+        note = ("Pause to clear the list." if self.running else "Clear the list to return to manual mode.") if self.in_list else "Select a row to move or remove it."
+        return dict(rows=rows,focus=self.focus,priority=priority,editable=not (self.in_list or self.running),
+                    task_note=note,progress=progress,clear="Confirm clear" if self.clear_until>time.monotonic() else "Clear list",
+                    **self.setup_display())
+
+    def units(self, method):
+        return "loads" if JOBS[method][2] else "XP"
+
+    def make_task(self):
+        amount = SIZES[self.limit_index] if JOBS[self.method][2] else self.quantity
+        return self.method,self.limit_index,amount,None,None
+
+    def row_text(self,row):
+        label = "Fort workshop bank" if JOBS[row[0]][2] else "Active blueprint · no bank"
+        return f"{row[2]} {self.units(row[0])} · {label}"
+
+    def setup_display(self):
+        workshop = bool(JOBS[self.method][2])
+        bank = "Bank · start with the Fort workshop bank open." if workshop else "Bank · none for building hotspots."
+        if workshop and self.bank_tile and self.loaded==self.revision:
+            bank = "Bank · Fort workshop at "+self.coords(self.bank_tile)
+        return dict(bank=bank,storage="Item mode · Each load ends after a confirmed deposit." if workshop else "Start your blueprint manually before this task.",
+                    adjust=None if workshop else f"{self.target_count if self.in_list else self.quantity} XP",draft=self.option_label()+" · current selection")
+
     def choose(self, i):
         if self.running or self.closed:
             return
+        if self.commands and isinstance(i,int):
+            self.commands.append(("choose",i))
+            return
+        if not isinstance(i,int):
+            self.commands.append(i)
+            return
+        if self.in_list:
+            self.detail = "Resume this list or clear it to edit."
+            return
+        self.select_method(i)
+
+    def select_method(self,i):
         if i == -1:
             self.option()
         elif i != self.method:
@@ -516,9 +725,11 @@ class Trainer(BotScript):
             self.started = False
             self.detail = "Press Start for the new method."
         self.status = METHODS[self.method]
+        if self.tasks and not self.mark:
+            self.detail = "First: " + METHODS[self.tasks[0][0]]
 
     def toggle(self):
-        if self.closed or self.mark:
+        if self.closed or self.mark or self.commands:
             return
         self.running = not self.running
         if not self.running:
@@ -540,7 +751,8 @@ class Trainer(BotScript):
         self.window.update(dict(status=self.status, detail=self.detail,
             hint=self.hint(), option=self.option_label(),
             stats=f"{self.count()}   ·   {self.xp:,} XP   ·   {rate}",
-            button="Resume" if self.started else "Start"), self.running)
+            button=(("Resume list" if self.in_list else "Start list") if self.tasks else
+                    "Resume" if self.started else "Start"), **self.task_display()), self.running)
 
     def _pause(self, reason):
         self.status, self.detail = "Check setup", str(reason)
@@ -624,6 +836,11 @@ class Trainer(BotScript):
             if self.cancel_due:
                 self._cancel_walk()
                 self.cancel_due = False
+            if not self.running and self.commands and not self.mark:
+                self.edit_tasks(self.commands.popleft())
+                return 120
+            if self.running and self.tasks and not self.in_list:
+                self.activate()
             if not self.running and not self.mark:
                 return 300
             self.snap = self.ctx.snapshot()
@@ -739,6 +956,10 @@ class Trainer(BotScript):
     def step(self, level):
         self.status = self.label
         if not self.steps:
+            if self.in_list:
+                self.progress = self.xp
+                if self.progress>=self.target_count:
+                    return self.complete_task()
             return self.build()
         if self.pending:
             return self.receipt()
@@ -870,8 +1091,12 @@ class Trainer(BotScript):
                 ok = stock.present and not self.pack.count(ident) and stock.count(ident)>=before+count
                 if ok:
                     self.done += 1
+                    self.progress = self.done
                     self.index,self.phase = 0,"load"
                     if self.done>=self.total_loads:
+                        if self.in_list:
+                            self.pending = None
+                            return self.complete_task()
                         self.running = self.started = False
                         self.revision += 1
                         self.status,self.detail = "Complete","Output banked. Press Start for a new order."
@@ -891,6 +1116,8 @@ class Trainer(BotScript):
         if ok:
             self.pending = None
         elif self.now>=end:
+            if self.in_list and kind in ("take","deposit"):
+                raise Hold("Verify the bank transfer before resuming the list.")
             self.pending = None
             raise Hold(text+" unconfirmed. Check before resuming.")
 
